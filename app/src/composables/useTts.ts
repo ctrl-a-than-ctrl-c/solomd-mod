@@ -275,7 +275,7 @@ export function useTts() {
       webLang = opts.lang ?? '';
       status.value = 'playing';
       webSpeakCurrent();
-      return status.value === 'error' ? 'error' : 'started';
+      return (status.value as TtsPlaybackStatus) === 'error' ? 'error' : 'started';
     }
 
     return 'error';
@@ -393,7 +393,7 @@ export function useTts() {
     }
     if (status.value === 'paused') {
       await resume();
-      return status.value === 'error' ? 'error' : 'resumed';
+      return (status.value as TtsPlaybackStatus) === 'error' ? 'error' : 'resumed';
     }
     if (rawMarkdown !== undefined) {
       return speakText(rawMarkdown, opts);
