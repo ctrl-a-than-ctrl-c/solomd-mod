@@ -2707,6 +2707,16 @@ export const sv: I18n = {
     tooltip: "Varje enhet skriver en isolerad manifest-shard ({shard}) och slår ihop filrevisioner utan dataförlust vid klockavvikelse.",
     trackedFiles: "{count} spårade",
   },
+  tts: {
+    readAloud: "Läs upp",
+    pause: "Pausa",
+    resume: "Återuppta",
+    stop: "Stoppa",
+    speed: "Hastighet",
+    selection: "Markering",
+    empty: "Ingen läsbar text hittades.",
+    error: "Uppläsning misslyckades.",
+  },
   imageConsolidate: {
     cmdTitle: "Samla anteckningsbilder i bilagemappen",
     cmdHint: "Flytta temporära bilder och kopiera externa lokala bilder till anteckningens bilagemapp",

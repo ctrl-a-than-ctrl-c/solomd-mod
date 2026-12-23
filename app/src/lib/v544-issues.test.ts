@@ -145,8 +145,8 @@ test('#735 & desktop parity: every non-mobile Tauri command in lib.rs is also re
   const libCmds = extractCommands(path.resolve(srcRoot, '../src-tauri/src/lib.rs'));
   const runnerCmds = extractCommands(path.resolve(srcRoot, '../src-tauri/src/runner.rs'));
 
-  // Explicit mobile-only modules (Android SAF / storage) are intentionally excluded from desktop runner.rs.
-  const mobileOnlyPrefix = /^(?:saf_android::|storage_android::)/;
+  // Explicit mobile-only modules (Android SAF / storage / TTS) are intentionally excluded from desktop runner.rs.
+  const mobileOnlyPrefix = /^(?:saf_android::|storage_android::|tts_android::)/;
   const missingInDesktop = [...libCmds]
     .filter((cmd) => !mobileOnlyPrefix.test(cmd) && !runnerCmds.has(cmd))
     .sort();

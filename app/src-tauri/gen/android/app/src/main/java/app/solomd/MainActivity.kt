@@ -2,10 +2,14 @@ package app.solomd
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Base64
+import java.util.Locale
 import androidx.activity.enableEdgeToEdge
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
@@ -792,6 +796,483 @@ class MainActivity : TauriActivity() {
       envelope { put("v", ok) }
     } catch (e: Exception) { err(e) } }
 
+    // ── Native Android TextToSpeech bridge (called via JNI from tts_android.rs) ──
+    private val ttsLock = Any()
+    private var ttsEngine: TextToSpeech? = null
+    private var ttsReady: Boolean = false
+    private var ttsInitializing: Boolean = false
+    private var ttsPendingStart: Boolean = false
+    private var ttsChunks: List<String> = emptyList()
+    private var ttsIndex: Int = 0
+    private var ttsState: String = "idle" // idle | playing | paused | error
+    private var ttsRate: Float = 1.0f
+    private var ttsLang: String = ""
+    private var ttsAppliedLang: String? = null
+    private var ttsError: String = ""
+    private var ttsSessionId: Long = 0L
+    private var ttsEmitSeq: Long = 0L
+
+    private fun ttsSanitizeRate(raw: String): Float {
+      val parsed = raw.toFloatOrNull() ?: return 1.0f
+      return if (parsed.isFinite()) parsed.coerceIn(0.5f, 2.5f) else 1.0f
+    }
+
+    private fun ttsSafeRateDouble(value: Float): Double =
+      if (value.isFinite()) value.coerceIn(0.5f, 2.5f).toDouble() else 1.0
+
+    private fun ttsNextStatusJsonLocked(): String {
+      ttsEmitSeq += 1
+      return JSONObject()
+        .put("seq", ttsEmitSeq)
+        .put("status", ttsState)
+        .put("index", ttsIndex)
+        .put("total", ttsChunks.size)
+        .put("rate", ttsSafeRateDouble(ttsRate))
+        .put("error", ttsError)
+        .toString()
+    }
+
+    private fun ttsSnapshotStatusJsonLocked(): String =
+      JSONObject()
+        .put("seq", ttsEmitSeq)
+        .put("status", ttsState)
+        .put("index", ttsIndex)
+        .put("total", ttsChunks.size)
+        .put("rate", ttsSafeRateDouble(ttsRate))
+        .put("error", ttsError)
+        .toString()
+
+    private fun ttsEmitState(payloadJson: String) {
+      val act = instance ?: return
+      act.runOnUiThread {
+        try {
+          findWebView(act.window?.decorView)?.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('solomd:tts-state',{detail:$payloadJson}))",
+            null
+          )
+        } catch (_: Throwable) {
+        }
+      }
+    }
+
+    private fun ttsApplyLanguageIfNeeded(engine: TextToSpeech, langTag: String) {
+      val normalized = langTag.trim()
+      val shouldApply = synchronized(ttsLock) {
+        ttsAppliedLang != normalized
+      }
+      if (!shouldApply) return
+      try {
+        var applied = false
+        if (normalized.isNotBlank()) {
+          val loc = Locale.forLanguageTag(normalized)
+          val res = engine.setLanguage(loc)
+          if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
+            applied = true
+          }
+        }
+        if (!applied) {
+          engine.setLanguage(Locale.getDefault())
+        }
+        synchronized(ttsLock) {
+          ttsAppliedLang = normalized
+        }
+      } catch (_: Throwable) {
+      }
+    }
+
+    private fun ttsSplitOversizedChunk(raw: String, maxLen: Int): List<String> {
+      val trimmed = raw.trim()
+      if (trimmed.isEmpty()) return emptyList()
+      if (trimmed.length <= maxLen) return listOf(trimmed)
+      val out = mutableListOf<String>()
+      var start = 0
+      while (start < trimmed.length) {
+        var end = minOf(start + maxLen, trimmed.length)
+        if (end < trimmed.length) {
+          val ws = trimmed.lastIndexOf(' ', end)
+          if (ws > start + 20) {
+            end = ws
+          } else if (end > start && Character.isHighSurrogate(trimmed[end - 1])) {
+            // Never split a UTF-16 surrogate pair (emoji / CJK Ext-B).
+            end -= 1
+          }
+        }
+        if (end <= start) end = minOf(start + 1, trimmed.length)
+        val part = trimmed.substring(start, end).trim()
+        if (part.isNotEmpty()) out.add(part)
+        start = end
+      }
+      return out
+    }
+
+    /**
+     * Speak the current chunk without holding `ttsLock` across Binder IPC.
+     * Returns the single authoritative status JSON to emit to WebView.
+     */
+    private fun ttsSpeakCurrent(): String {
+      val engine: TextToSpeech?
+      val session: Long
+      val idx: Int
+      val chunk: String
+      val rate: Float
+      val lang: String
+      synchronized(ttsLock) {
+        engine = ttsEngine
+        if (engine == null || !ttsReady || ttsState != "playing") {
+          return ttsSnapshotStatusJsonLocked()
+        }
+        if (ttsIndex < 0 || ttsIndex >= ttsChunks.size) {
+          ttsState = "idle"
+          ttsIndex = 0
+          ttsChunks = emptyList()
+          ttsError = ""
+          return ttsNextStatusJsonLocked()
+        }
+        session = ++ttsSessionId
+        idx = ttsIndex
+        chunk = ttsChunks[idx]
+        rate = if (ttsRate.isFinite()) ttsRate.coerceIn(0.5f, 2.5f) else 1.0f
+        lang = ttsLang
+      }
+
+      var speakErr: String? = null
+      try {
+        engine!!.setSpeechRate(rate)
+        ttsApplyLanguageIfNeeded(engine, lang)
+        val uttId = "solomd_tts_${session}_${idx}"
+        val params = Bundle()
+        val res = engine.speak(chunk, TextToSpeech.QUEUE_FLUSH, params, uttId)
+        if (res != TextToSpeech.SUCCESS) {
+          speakErr = "TextToSpeech.speak failed ($res)"
+        }
+      } catch (e: Exception) {
+        speakErr = e.message ?: e.toString()
+      }
+
+      val payload = synchronized(ttsLock) {
+        if (speakErr != null && ttsSessionId == session && ttsState == "playing") {
+          ttsState = "error"
+          ttsError = speakErr
+        }
+        ttsNextStatusJsonLocked()
+      }
+      ttsEmitState(payload)
+      return payload
+    }
+
+    private fun ttsStartInitIfNeeded(act: MainActivity): Boolean {
+      synchronized(ttsLock) {
+        if (ttsReady && ttsEngine != null) return true
+        if (ttsInitializing) return false
+        ttsInitializing = true
+      }
+
+      act.runOnUiThread {
+        var created: TextToSpeech? = null
+        try {
+          val appCtx = act.applicationContext
+          created = TextToSpeech(appCtx) { status ->
+            var shouldSpeakNow = false
+            var failPayload: String? = null
+            var staleEngineToShutdown: TextToSpeech? = null
+            synchronized(ttsLock) {
+              ttsInitializing = false
+              val eng = ttsEngine
+              if (status == TextToSpeech.SUCCESS && eng != null) {
+                try {
+                  eng.setAudioAttributes(
+                    AudioAttributes.Builder()
+                      .setUsage(AudioAttributes.USAGE_MEDIA)
+                      .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                      .build()
+                  )
+                } catch (_: Throwable) {
+                }
+                eng.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                  override fun onStart(utteranceId: String?) {}
+
+                  override fun onDone(utteranceId: String?) {
+                    val id = utteranceId ?: return
+                    var advanceSpeak = false
+                    var finishedPayload: String? = null
+                    synchronized(ttsLock) {
+                      val expected = "solomd_tts_${ttsSessionId}_${ttsIndex}"
+                      if (ttsState == "playing" && id == expected) {
+                        ttsIndex += 1
+                        if (ttsIndex >= ttsChunks.size) {
+                          ttsState = "idle"
+                          ttsIndex = 0
+                          ttsChunks = emptyList()
+                          ttsError = ""
+                          finishedPayload = ttsNextStatusJsonLocked()
+                        } else {
+                          advanceSpeak = true
+                        }
+                      }
+                    }
+                    if (advanceSpeak) {
+                      ttsSpeakCurrent()
+                    } else if (finishedPayload != null) {
+                      ttsEmitState(finishedPayload!!)
+                    }
+                  }
+
+                  @Deprecated("Deprecated in Java")
+                  override fun onError(utteranceId: String?) {
+                    onTtsError(utteranceId, "TTS playback error")
+                  }
+
+                  override fun onError(utteranceId: String?, errorCode: Int) {
+                    onTtsError(utteranceId, "TTS error ($errorCode)")
+                  }
+
+                  private fun onTtsError(utteranceId: String?, message: String) {
+                    val id = utteranceId ?: return
+                    var emit: String? = null
+                    synchronized(ttsLock) {
+                      val expected = "solomd_tts_${ttsSessionId}_${ttsIndex}"
+                      if (ttsState == "playing" && id == expected) {
+                        ttsState = "error"
+                        ttsError = message
+                        emit = ttsNextStatusJsonLocked()
+                      }
+                    }
+                    if (emit != null) ttsEmitState(emit!!)
+                  }
+                })
+                ttsReady = true
+                ttsAppliedLang = null
+                if (ttsPendingStart && ttsChunks.isNotEmpty() && ttsState == "playing") {
+                  ttsPendingStart = false
+                  shouldSpeakNow = true
+                }
+              } else {
+                // Clean up failed engine so future taps retry cleanly instead of
+                // staying poisoned forever.
+                staleEngineToShutdown = eng
+                ttsEngine = null
+                ttsReady = false
+                ttsPendingStart = false
+                ttsAppliedLang = null
+                ttsState = "error"
+                ttsError = "Android TextToSpeech unavailable ($status)"
+                failPayload = ttsNextStatusJsonLocked()
+              }
+            }
+            if (staleEngineToShutdown != null) {
+              try { staleEngineToShutdown?.shutdown() } catch (_: Throwable) {}
+            }
+            if (shouldSpeakNow) {
+              ttsSpeakCurrent()
+            } else if (failPayload != null) {
+              ttsEmitState(failPayload!!)
+            }
+          }
+          var disposeImmediately = false
+          synchronized(ttsLock) {
+            if (ttsInitializing) {
+              ttsEngine = created
+            } else {
+              // onInit fired synchronously or ttsShutdown() raced us.
+              if (ttsEngine == null) {
+                disposeImmediately = !ttsReady
+              }
+            }
+          }
+          if (disposeImmediately) {
+            try { created.shutdown() } catch (_: Throwable) {}
+          }
+        } catch (e: Exception) {
+          val failPayload = synchronized(ttsLock) {
+            ttsInitializing = false
+            ttsReady = false
+            ttsPendingStart = false
+            ttsAppliedLang = null
+            ttsEngine = null
+            ttsState = "error"
+            ttsError = e.message ?: e.toString()
+            ttsNextStatusJsonLocked()
+          }
+          try { created?.shutdown() } catch (_: Throwable) {}
+          ttsEmitState(failPayload)
+        }
+      }
+      return false
+    }
+
+    @JvmStatic
+    fun ttsSpeak(chunksJson: String, rate: String, lang: String): String = try {
+      val act = instance ?: return err2("Activity unavailable")
+      val parsedRate = ttsSanitizeRate(rate)
+      val rawChunks = mutableListOf<String>()
+      val arr = JSONArray(chunksJson)
+      val maxLen = (TextToSpeech.getMaxSpeechInputLength() - 100).coerceIn(200, 3800)
+      for (i in 0 until arr.length()) {
+        val item = arr.optString(i, "")
+        rawChunks.addAll(ttsSplitOversizedChunk(item, maxLen))
+      }
+      if (rawChunks.isEmpty()) {
+        err2("No text to read aloud")
+      } else {
+        val engineToStop: TextToSpeech?
+        val readyNow: Boolean
+        val pendingStatus: String?
+        synchronized(ttsLock) {
+          ttsSessionId += 1
+          engineToStop = ttsEngine
+          ttsChunks = rawChunks
+          ttsIndex = 0
+          ttsRate = parsedRate
+          ttsLang = lang.trim()
+          ttsError = ""
+          ttsState = "playing"
+          readyNow = ttsReady && ttsEngine != null
+          if (!readyNow) {
+            ttsPendingStart = true
+            pendingStatus = ttsNextStatusJsonLocked()
+          } else {
+            ttsPendingStart = false
+            pendingStatus = null
+          }
+        }
+        try { engineToStop?.stop() } catch (_: Throwable) {}
+        val statusStr = if (readyNow) {
+          ttsSpeakCurrent()
+        } else {
+          ttsStartInitIfNeeded(act)
+          ttsEmitState(pendingStatus!!)
+          pendingStatus
+        }
+        envelope { put("v", JSONObject(statusStr)) }
+      }
+    } catch (e: Exception) { err(e) }
+
+    @JvmStatic
+    fun ttsPause(): String = try {
+      val engineToStop: TextToSpeech?
+      val statusStr: String
+      synchronized(ttsLock) {
+        if (ttsState == "playing") {
+          ttsSessionId += 1
+          ttsPendingStart = false
+          ttsState = "paused"
+          engineToStop = ttsEngine
+        } else {
+          engineToStop = null
+        }
+        statusStr = ttsNextStatusJsonLocked()
+      }
+      try { engineToStop?.stop() } catch (_: Throwable) {}
+      ttsEmitState(statusStr)
+      envelope { put("v", JSONObject(statusStr)) }
+    } catch (e: Exception) { err(e) }
+
+    @JvmStatic
+    fun ttsResume(): String = try {
+      val act = instance ?: return err2("Activity unavailable")
+      val readyNow: Boolean
+      val shouldStart: Boolean
+      val statusIfNotReady: String?
+      synchronized(ttsLock) {
+        if (ttsState == "paused" && ttsIndex < ttsChunks.size) {
+          ttsState = "playing"
+          ttsError = ""
+          shouldStart = true
+          readyNow = ttsReady && ttsEngine != null
+          if (!readyNow) {
+            ttsPendingStart = true
+            statusIfNotReady = ttsNextStatusJsonLocked()
+          } else {
+            ttsPendingStart = false
+            statusIfNotReady = null
+          }
+        } else {
+          shouldStart = false
+          readyNow = false
+          statusIfNotReady = ttsSnapshotStatusJsonLocked()
+        }
+      }
+      val statusStr = if (shouldStart && readyNow) {
+        ttsSpeakCurrent()
+      } else if (shouldStart) {
+        ttsStartInitIfNeeded(act)
+        ttsEmitState(statusIfNotReady!!)
+        statusIfNotReady
+      } else {
+        statusIfNotReady!!
+      }
+      envelope { put("v", JSONObject(statusStr)) }
+    } catch (e: Exception) { err(e) }
+
+    @JvmStatic
+    fun ttsStop(): String = try {
+      val engineToStop: TextToSpeech?
+      val statusStr: String
+      synchronized(ttsLock) {
+        ttsSessionId += 1
+        ttsPendingStart = false
+        ttsState = "idle"
+        ttsIndex = 0
+        ttsChunks = emptyList()
+        ttsError = ""
+        engineToStop = ttsEngine
+        statusStr = ttsNextStatusJsonLocked()
+      }
+      try { engineToStop?.stop() } catch (_: Throwable) {}
+      ttsEmitState(statusStr)
+      envelope { put("v", JSONObject(statusStr)) }
+    } catch (e: Exception) { err(e) }
+
+    @JvmStatic
+    fun ttsSetRate(rate: String): String = try {
+      val parsedRate = ttsSanitizeRate(rate)
+      val engineRef: TextToSpeech?
+      val replayNow: Boolean
+      val statusIfNotPlaying: String?
+      synchronized(ttsLock) {
+        ttsRate = parsedRate
+        engineRef = ttsEngine
+        replayNow = ttsState == "playing" && ttsReady && ttsEngine != null
+        statusIfNotPlaying = if (replayNow) null else ttsNextStatusJsonLocked()
+      }
+      try { engineRef?.setSpeechRate(parsedRate) } catch (_: Throwable) {}
+      val statusStr = if (replayNow) {
+        ttsSpeakCurrent()
+      } else {
+        ttsEmitState(statusIfNotPlaying!!)
+        statusIfNotPlaying
+      }
+      envelope { put("v", JSONObject(statusStr)) }
+    } catch (e: Exception) { err(e) }
+
+    @JvmStatic
+    fun ttsStatus(): String = try {
+      val statusStr = synchronized(ttsLock) { ttsSnapshotStatusJsonLocked() }
+      envelope { put("v", JSONObject(statusStr)) }
+    } catch (e: Exception) { err(e) }
+
+    @JvmStatic
+    private fun ttsShutdown() {
+      val engineToClose: TextToSpeech?
+      synchronized(ttsLock) {
+        ttsSessionId += 1
+        ttsPendingStart = false
+        ttsReady = false
+        ttsInitializing = false
+        ttsAppliedLang = null
+        ttsState = "idle"
+        ttsIndex = 0
+        ttsChunks = emptyList()
+        engineToClose = ttsEngine
+        ttsEngine = null
+      }
+      try {
+        engineToClose?.stop()
+        engineToClose?.shutdown()
+      } catch (_: Throwable) {
+      }
+    }
+
     private inline fun envelope(fill: JSONObject.() -> Unit): String =
       JSONObject().apply { put("ok", true); fill() }.toString()
 
@@ -881,6 +1362,9 @@ class MainActivity : TauriActivity() {
       billingClient?.endConnection()
       billingClient = null
       instance = null
+    }
+    if (finishingPermanently) {
+      ttsShutdown()
     }
     super.onDestroy()
     // WryLifecycleObserver.onCreate only fires once per OS process, while

@@ -2690,6 +2690,16 @@ export const es: I18n = {
     tooltip: "Cada dispositivo escribe un fragmento de manifiesto aislado ({shard}) y combina revisiones por archivo sin pérdida por desfase de reloj.",
     trackedFiles: "{count} rastreados",
   },
+  tts: {
+    readAloud: "Leer en voz alta",
+    pause: "Pausa",
+    resume: "Reanudar",
+    stop: "Detener",
+    speed: "Velocidad",
+    selection: "Selección",
+    empty: "No hay texto legible.",
+    error: "Error en la lectura en voz alta.",
+  },
   imageConsolidate: {
     cmdTitle: "Consolidar imágenes de la nota en la carpeta de adjuntos",
     cmdHint: "Mover imágenes temporales y copiar imágenes locales externas a la carpeta de adjuntos de la nota",

@@ -75,6 +75,7 @@ pub mod watcher;
 // shared storage instead of the unreachable /Android/data sandbox.
 pub mod storage_android;
 pub mod saf_android;
+pub mod tts_android;
 
 // v4.0 Pillar 1: in-process agent tool registry + run persistence (panel
 // chat). agent_run (RunHandle) is the canonical run-dir owner; both the
@@ -268,6 +269,12 @@ pub fn run() {
             saf_android::saf_request_all_files_access,
             saf_android::saf_create,
             saf_android::saf_delete,
+            tts_android::tts_speak,
+            tts_android::tts_pause,
+            tts_android::tts_resume,
+            tts_android::tts_stop,
+            tts_android::tts_set_rate,
+            tts_android::tts_status,
             image_upload::upload_image,
             commands::list_dir,
             commands::fs_create_file,

@@ -2690,6 +2690,16 @@ export const fr: I18n = {
     tooltip: "Chaque appareil écrit un fragment de manifeste isolé ({shard}) et fusionne les révisions par fichier sans perte liée au décalage horaire.",
     trackedFiles: "{count} suivis",
   },
+  tts: {
+    readAloud: "Lire à voix haute",
+    pause: "Pause",
+    resume: "Reprendre",
+    stop: "Arrêter",
+    speed: "Vitesse",
+    selection: "Sélection",
+    empty: "Aucun texte lisible trouvé.",
+    error: "Échec de la lecture vocale.",
+  },
   imageConsolidate: {
     cmdTitle: "Regrouper les images de la note dans le dossier des pièces jointes",
     cmdHint: "Déplacer les images temporaires et copier les images locales externes dans le dossier des pièces jointes",

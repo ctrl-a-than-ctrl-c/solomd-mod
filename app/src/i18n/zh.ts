@@ -2694,6 +2694,16 @@ export const zh: I18n = {
     tooltip: "每台设备独立写入专属分片清单（{shard}），基于文件级逻辑版本号自动合并多端并发改动，抗时钟漂移且全网盘通用。",
     trackedFiles: "已追踪 {count} 文件",
   },
+  tts: {
+    readAloud: "朗读",
+    pause: "暂停",
+    resume: "继续",
+    stop: "停止",
+    speed: "播放速度",
+    selection: "选中文本",
+    empty: "没有可朗读的文本。",
+    error: "语音播放失败。",
+  },
   imageConsolidate: {
     cmdTitle: "整理当前笔记图片到附件目录",
     cmdHint: "将当前笔记中的临时目录/外部本地图片归集到已配置的附件文件夹并重写链接",

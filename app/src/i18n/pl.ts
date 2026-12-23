@@ -2707,6 +2707,16 @@ export const pl: I18n = {
     tooltip: "Każde urządzenie zapisuje izolowany shard manifestu ({shard}) i scala wersje plików bez utraty danych przez różnice zegara.",
     trackedFiles: "śledzonych: {count}",
   },
+  tts: {
+    readAloud: "Czytaj na głos",
+    pause: "Pauza",
+    resume: "Wznów",
+    stop: "Zatrzymaj",
+    speed: "Prędkość",
+    selection: "Zaznaczenie",
+    empty: "Brak tekstu do odczytania.",
+    error: "Błąd syntezy mowy.",
+  },
   imageConsolidate: {
     cmdTitle: "Przenieś obrazy notatki do folderu załączników",
     cmdHint: "Przenieś obrazy tymczasowe i skopiuj zewnętrzne obrazy lokalne do skonfigurowanego folderu załączników",

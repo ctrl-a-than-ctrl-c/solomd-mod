@@ -2690,6 +2690,16 @@ export const it: I18n = {
     tooltip: "Ogni dispositivo scrive un proprio shard di manifest ({shard}) e unisce le revisioni per file senza perdite dovute allo scarto orario.",
     trackedFiles: "{count} tracciati",
   },
+  tts: {
+    readAloud: "Leggi ad alta voce",
+    pause: "Pausa",
+    resume: "Riprendi",
+    stop: "Stop",
+    speed: "Velocità",
+    selection: "Selezione",
+    empty: "Nessun testo leggibile trovato.",
+    error: "Riproduzione vocale non riuscita.",
+  },
   imageConsolidate: {
     cmdTitle: "Consolida immagini della nota nella cartella allegati",
     cmdHint: "Sposta le immagini temporanee e copia le immagini locali esterne nella cartella allegati della nota",

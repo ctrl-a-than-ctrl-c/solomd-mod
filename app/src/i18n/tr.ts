@@ -2707,6 +2707,16 @@ export const tr: I18n = {
     tooltip: "Her cihaz kendi yalıtılmış manifest parçasını ({shard}) yazar ve dosya sürümlerini saat farkından etkilenmeden birleştirir.",
     trackedFiles: "{count} izleniyor",
   },
+  tts: {
+    readAloud: "Sesli oku",
+    pause: "Duraklat",
+    resume: "Sürdür",
+    stop: "Durdur",
+    speed: "Oynatma hızı",
+    selection: "Seçim",
+    empty: "Okunabilir metin bulunamadı.",
+    error: "Sesli okuma başarısız oldu.",
+  },
   imageConsolidate: {
     cmdTitle: "Not Görsellerini Ekler Klasöründe Topla",
     cmdHint: "Geçici görselleri taşı ve harici yerel görselleri bu notun ekler klasörüne kopyalayıp bağlantıları güncelle",

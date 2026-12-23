@@ -2719,6 +2719,16 @@ export const en = {
     tooltip: "Each device writes an isolated manifest shard ({shard}) and merges per-file revisions without clock-skew loss across all cloud backends.",
     trackedFiles: "{count} tracked",
   },
+  tts: {
+    readAloud: "Read aloud",
+    pause: "Pause",
+    resume: "Resume",
+    stop: "Stop",
+    speed: "Playback speed",
+    selection: "Selection",
+    empty: "No readable text found.",
+    error: "Speech playback failed.",
+  },
   imageConsolidate: {
     cmdTitle: "Consolidate Note Images to Attachments Folder",
     cmdHint: "Move temp images and copy external local images into this note’s configured attachments folder",

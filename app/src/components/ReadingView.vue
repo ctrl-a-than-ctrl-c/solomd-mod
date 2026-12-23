@@ -22,6 +22,8 @@ import { useTabsStore } from '../stores/tabs';
 import { useTilesStore } from '../stores/tiles';
 import { useSettingsStore } from '../stores/settings';
 import { useFiles } from '../composables/useFiles';
+import { useTts } from '../composables/useTts';
+import { useToastsStore } from '../stores/toasts';
 import { useI18n } from '../i18n';
 import { forceWinChromePreview, isMacOS, isWindowsDesktop } from '../lib/platform';
 
@@ -29,9 +31,27 @@ const tabs = useTabsStore();
 const tiles = useTilesStore();
 const settings = useSettingsStore();
 const files = useFiles();
+const tts = useTts();
+const toasts = useToastsStore();
 const { t } = useI18n();
 
 const tab = computed(() => tabs.activeTab);
+const canReadAloud = computed(
+  () => tts.isAvailable.value && !!tab.value && !isExcalidrawTab(tab.value),
+);
+const readingTitle = computed(() =>
+  (tab.value?.fileName ?? '').replace(/\.(md|markdown|txt)$/i, ''),
+);
+async function onToggleReadAloud() {
+  const current = tab.value;
+  if (!current) return;
+  const result = await tts.togglePlayPause(current.content, { title: readingTitle.value });
+  if (result === 'empty') {
+    toasts.push(t('tts.empty'), 'info');
+  } else if (result === 'error') {
+    toasts.push(tts.error.value || t('tts.error'), 'error');
+  }
+}
 const isMac = isMacOS();
 const previewRef = ref<InstanceType<typeof Preview> | null>(null);
 
@@ -167,6 +187,19 @@ onBeforeUnmount(() => {
         @click="winClose"
       >
         <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" stroke-width="1" /></svg>
+      </button>
+      <button
+        v-if="canReadAloud"
+        class="reading-view__close"
+        :class="{ 'reading-view__close--active': tts.isActive.value }"
+        :title="tts.isPlaying.value ? t('tts.pause') : tts.isPaused.value ? t('tts.resume') : t('tts.readAloud')"
+        :aria-label="tts.isPlaying.value ? t('tts.pause') : tts.isPaused.value ? t('tts.resume') : t('tts.readAloud')"
+        :aria-pressed="tts.isPlaying.value"
+        data-reading-tts
+        @mousedown.prevent
+        @click="onToggleReadAloud"
+      >
+        <Icon :name="tts.isPlaying.value ? 'pause' : tts.isPaused.value ? 'play' : 'volume'" :size="18" />
       </button>
       <button
         class="reading-view__close"
@@ -361,6 +394,10 @@ onBeforeUnmount(() => {
 }
 .reading-view__close:active {
   transform: scale(0.96);
+}
+.reading-view__close--active {
+  color: var(--accent-text, var(--accent));
+  border-color: var(--accent);
 }
 .reading-view__empty {
   flex: 1;

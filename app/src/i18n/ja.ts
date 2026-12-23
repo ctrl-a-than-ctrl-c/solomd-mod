@@ -2690,6 +2690,16 @@ export const ja: I18n = {
     tooltip: "各端末が独立したマニフェストシャード（{shard}）を書き込み、ファイル単位の論理リビジョンで時計ずれに影響されず自動マージします。",
     trackedFiles: "{count} 件追跡中",
   },
+  tts: {
+    readAloud: "読み上げ",
+    pause: "一時停止",
+    resume: "再開",
+    stop: "停止",
+    speed: "再生速度",
+    selection: "選択範囲",
+    empty: "読み上げられるテキストがありません。",
+    error: "音声再生に失敗しました。",
+  },
   imageConsolidate: {
     cmdTitle: "ノートの画像を添付フォルダへ整理",
     cmdHint: "一時・外部のローカル画像をノートの添付フォルダへ移動/コピーしてリンクを更新",

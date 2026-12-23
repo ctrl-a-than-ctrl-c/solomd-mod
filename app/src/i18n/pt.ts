@@ -2692,6 +2692,16 @@ export const pt: I18n = {
     tooltip: "Cada dispositivo grava um fragmento de manifesto isolado ({shard}) e mescla revisões por arquivo sem perdas por diferença de relógio.",
     trackedFiles: "{count} rastreados",
   },
+  tts: {
+    readAloud: "Ler em voz alta",
+    pause: "Pausar",
+    resume: "Retomar",
+    stop: "Parar",
+    speed: "Velocidade",
+    selection: "Seleção",
+    empty: "Nenhum texto legível encontrado.",
+    error: "Falha na leitura em voz alta.",
+  },
   imageConsolidate: {
     cmdTitle: "Consolidar imagens da nota na pasta de anexos",
     cmdHint: "Mover imagens temporárias e copiar imagens locais externas para a pasta de anexos da nota",

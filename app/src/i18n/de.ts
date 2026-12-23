@@ -2690,6 +2690,16 @@ export const de: I18n = {
     tooltip: "Jedes Gerät schreibt einen eigenen Manifest-Shard ({shard}) und führt Dateirevisionen ohne Uhrzeitabweichungs-Verlust zusammen.",
     trackedFiles: "{count} verfolgt",
   },
+  tts: {
+    readAloud: "Vorlesen",
+    pause: "Pause",
+    resume: "Fortsetzen",
+    stop: "Stopp",
+    speed: "Wiedergabetempo",
+    selection: "Markierung",
+    empty: "Kein vorlesbarer Text gefunden.",
+    error: "Sprachausgabe fehlgeschlagen.",
+  },
   imageConsolidate: {
     cmdTitle: "Notizbilder in Anhangsordner zusammenführen",
     cmdHint: "Temporäre Bilder verschieben und externe lokale Bilder in den Anhangsordner dieser Notiz kopieren",

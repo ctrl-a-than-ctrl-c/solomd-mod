@@ -80,6 +80,7 @@ import FileChangedDialog from './components/FileChangedDialog.vue';
 import Toast from './components/Toast.vue';
 import WikiLinkHoverPreview from './components/WikiLinkHoverPreview.vue';
 import KeyboardBar from './components/KeyboardBar.vue';
+import TtsPlayerBar from './components/TtsPlayerBar.vue';
 import FormatBar from './components/FormatBar.vue';
 import { forceKeyboardBarPreview } from './lib/platform';
 import { useTabsStore } from './stores/tabs';
@@ -3594,6 +3595,7 @@ watchEffect(() => { void settings.aiEnabled; void settings.aiProvider; refreshAi
     <pre v-if="layoutDebug" class="layout-debug">{{ layoutDebug }}</pre>
     <!-- 5.0 — format bar above the software keyboard (phones / tablets). -->
     <KeyboardBar v-if="isMobile() || forceKeyboardBarPreview()" />
+    <TtsPlayerBar />
     <component
       :is="AndroidFolderPickerC"
       v-if="AndroidFolderPickerC"

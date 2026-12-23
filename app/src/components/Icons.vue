@@ -448,5 +448,20 @@ defineProps<{ name: string; size?: number }>();
       <polyline points="4 17 10 11 4 5" />
       <line x1="12" y1="19" x2="20" y2="19" />
     </template>
+    <template v-else-if="name === 'volume'">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </template>
+    <template v-else-if="name === 'play'">
+      <polygon points="6 4 20 12 6 20 6 4" />
+    </template>
+    <template v-else-if="name === 'pause'">
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </template>
+    <template v-else-if="name === 'stop-square'">
+      <rect x="5" y="5" width="14" height="14" rx="2" />
+    </template>
   </svg>
 </template>

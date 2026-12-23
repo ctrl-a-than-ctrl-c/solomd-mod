@@ -2690,6 +2690,16 @@ export const ko: I18n = {
     tooltip: "각 기기가 독립 매니페스트 샤드({shard})를 기록하고 파일별 논리 버전으로 시계 오차 없이 자동 병합합니다.",
     trackedFiles: "{count}개 추적됨",
   },
+  tts: {
+    readAloud: "읽어주기",
+    pause: "일시정지",
+    resume: "계속",
+    stop: "중지",
+    speed: "재생 속도",
+    selection: "선택 영역",
+    empty: "읽을 수 있는 텍스트가 없습니다.",
+    error: "음성 재생에 실패했습니다.",
+  },
   imageConsolidate: {
     cmdTitle: "노트 이미지를 첨부 폴더로 정리",
     cmdHint: "임시/외부 로컬 이미지를 노트의 첨부 폴더로 이동/복사하고 링크를 업데이트",

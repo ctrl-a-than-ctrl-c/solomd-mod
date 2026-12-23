@@ -19,6 +19,7 @@ import { useCommands } from '../composables/useCommands';
 import { track } from '../lib/telemetry';
 import { getPlainSelection } from '../lib/plain-selection';
 import { useFiles } from '../composables/useFiles';
+import { useTts } from '../composables/useTts';
 import { useViewport } from '../composables/useViewport';
 import { shortcutLabel } from '../lib/keybindings';
 import { itemShortcut, type MenuNode, type TopMenu } from '../lib/app-menu';
@@ -97,6 +98,20 @@ const files = useFiles();
 const exporter = useExport();
 const toasts = useToastsStore();
 const gitQuick = useGitQuickActions();
+const tts = useTts();
+const canReadAloud = computed(
+  () => tts.isAvailable.value && !!tabs.activeTab && !isExcalidrawTab(tabs.activeTab),
+);
+async function onToggleReadAloud() {
+  const tab = tabs.activeTab;
+  if (!tab) return;
+  const result = await tts.togglePlayPause(tab.content, { title: phoneTitle.value });
+  if (result === 'empty') {
+    toasts.push(t('tts.empty'), 'info');
+  } else if (result === 'error') {
+    toasts.push(tts.error.value || t('tts.error'), 'error');
+  }
+}
 
 const isMarkdown = computed(() => tabs.activeTab?.language === 'markdown');
 const isHtml = computed(() => isHtmlTab(tabs.activeTab));
@@ -1413,6 +1428,20 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="toolbar__actions">
+          <button
+            v-if="canReadAloud"
+            class="icon-btn"
+            :class="{ active: tts.isActive.value }"
+            :title="tts.isPlaying.value ? t('tts.pause') : tts.isPaused.value ? t('tts.resume') : t('tts.readAloud')"
+            :aria-label="tts.isPlaying.value ? t('tts.pause') : tts.isPaused.value ? t('tts.resume') : t('tts.readAloud')"
+            :aria-pressed="tts.isPlaying.value"
+            data-tts-btn
+            @mousedown.prevent
+            @click="onToggleReadAloud"
+          >
+            <Icon :name="tts.isPlaying.value ? 'pause' : tts.isPaused.value ? 'play' : 'volume'" />
+          </button>
+
           <button
             v-if="isNarrow && canPreview"
             class="icon-btn"

@@ -2707,6 +2707,16 @@ export const nl: I18n = {
     tooltip: "Elk apparaat schrijft een eigen manifest-shard ({shard}) en voegt bestandsrevisies samen zonder verlies door klokafwijking.",
     trackedFiles: "{count} gevolgd",
   },
+  tts: {
+    readAloud: "Voorlezen",
+    pause: "Pauzeren",
+    resume: "Hervatten",
+    stop: "Stoppen",
+    speed: "Afspeelsnelheid",
+    selection: "Selectie",
+    empty: "Geen leesbare tekst gevonden.",
+    error: "Spraakuitvoer mislukt.",
+  },
   imageConsolidate: {
     cmdTitle: "Notitieafbeeldingen samenvoegen in bijlagenmap",
     cmdHint: "Verplaats tijdelijke afbeeldingen en kopieer externe lokale afbeeldingen naar de bijlagenmap van deze notitie",
